@@ -94,9 +94,16 @@
           </div>
           <h2 id="stName" class="text-2xl font-bold text-slate-800 mt-1">-</h2>
         </div>
-        <div class="text-left sm:text-right">
-          <p class="text-xs text-slate-500">คะแนนรวมคัดเลือกโควตา (100%)</p>
-          <p id="stTotalScoreTop" class="text-3xl font-bold text-indigo-700">-</p>
+        <div class="flex flex-wrap items-center gap-4 sm:gap-6">
+          <div class="text-left sm:text-right">
+            <p class="text-xs text-slate-500">อันดับในห้อง (GPAX 3 เทอม)</p>
+            <p id="stRankBadge" class="text-2xl font-bold text-amber-600">-</p>
+          </div>
+          <div class="hidden sm:block w-px h-10 bg-slate-200"></div>
+          <div class="text-left sm:text-right">
+            <p class="text-xs text-slate-500">คะแนนรวมคัดเลือกโควตา (100%)</p>
+            <p id="stTotalScoreTop" class="text-3xl font-bold text-indigo-700">-</p>
+          </div>
         </div>
       </div>
 
@@ -127,7 +134,10 @@
               <span id="stGpax" class="text-3xl font-bold text-slate-800">-</span>
               <span class="text-sm text-slate-400">/ 4.00</span>
             </div>
-            <p class="text-sm text-slate-600 mt-2">คิดเป็นคะแนน: <strong id="stPct70" class="text-blue-700">-</strong> / 70.00</p>
+            <div class="mt-1.5 flex items-center justify-between text-xs">
+              <span class="text-slate-500">คะแนนที่ได้: <strong id="stPct70" class="text-blue-700 text-sm">-</strong> / 70.00</span>
+              <span id="stGpaxRankCard" class="font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">อันดับ -/40</span>
+            </div>
             <div class="w-full bg-slate-100 rounded-full h-2 mt-3">
               <div id="bar70" class="bg-blue-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
             </div>
@@ -217,7 +227,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 class="text-xl font-bold text-slate-800">ภาพรวมคะแนนโควตา ม.2/15</h2>
-          <p class="text-sm text-slate-500">เรียงลำดับตามคะแนนรวม (70:30) จากมากไปน้อย</p>
+          <p class="text-sm text-slate-500">สามารถเลือกเรียงลำดับตามคะแนนรวม (70:30) หรือ GPAX รวม 3 ภาคเรียนได้</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <input type="text" id="teacherSearch" oninput="renderTeacherTable()" placeholder="ค้นหาชื่อหรือรหัส..."
@@ -227,6 +237,11 @@
             <option value="ALL">ทุกตอน (ก และ ข)</option>
             <option value="ก">เฉพาะตอน ก (29)</option>
             <option value="ข">เฉพาะตอน ข (30)</option>
+          </select>
+          <select id="sortBySelect" onchange="renderTeacherTable()"
+            class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+            <option value="gpax">เรียงตาม GPAX 3 เทอม</option>
+            <option value="total">เรียงตามคะแนนรวม (70:30)</option>
           </select>
         </div>
       </div>
@@ -261,7 +276,7 @@
           <table class="w-full text-sm text-left">
             <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
-                <th class="px-4 py-3 font-semibold">อันดับ</th>
+                <th class="px-4 py-3 font-semibold text-center">อันดับ GPAX</th>
                 <th class="px-4 py-3 font-semibold">รหัส</th>
                 <th class="px-4 py-3 font-semibold">ชื่อ-นามสกุล</th>
                 <th class="px-4 py-3 font-semibold text-center">ตอน</th>
@@ -384,7 +399,7 @@
         const json = await res.json();
 
         if (json.status === 'success' && Array.isArray(json.data)) {
-          allStudentsData = json.data.sort((a, b) => b.total - a.total);
+          allStudentsData = json.data;
           document.getElementById('loginSection').classList.add('hidden');
           document.getElementById('studentDashboard').classList.add('hidden');
           document.getElementById('teacherDashboard').classList.remove('hidden');
@@ -413,6 +428,12 @@
       document.getElementById('stSectionBadge').textContent = sectionLabel;
       document.getElementById('stId').textContent = `รหัสประจำตัว: ${s.id}`;
       document.getElementById('stName').textContent = s.name;
+
+      // แสดงอันดับ GPAX รวม 3 ภาคเรียน
+      const rank = s.gpax_rank || '-';
+      const totalSt = s.total_students || 40;
+      document.getElementById('stRankBadge').textContent = `${rank} / ${totalSt}`;
+      document.getElementById('stGpaxRankCard').textContent = `อันดับ ${rank} จาก ${totalSt} คน`;
 
       document.getElementById('stGpax').textContent = Number(s.gpax).toFixed(2);
       document.getElementById('stPct70').textContent = Number(s.pct_70).toFixed(2);
@@ -471,6 +492,10 @@
       // วิเคราะห์จุดเด่น - จุดด้อย
       const strengths = [];
       const improvements = [];
+
+      if (rank !== '-' && rank <= 10) {
+        strengths.push(`GPAX รวม 3 ภาคเรียนอยู่อันดับที่ ${rank} จาก ${totalSt} คน (อยู่ในกลุ่ม Top 10 ของห้อง)`);
+      }
 
       if (hasPending) {
         improvements.push(`พบผลการเรียนคงค้าง: ${pendingVal} ควรเร่งติดต่อครูประจำวิชาเพื่อดำเนินการแก้ไข`);
@@ -539,12 +564,20 @@
     function renderTeacherTable() {
       const search = document.getElementById('teacherSearch').value.trim().toLowerCase();
       const filter = document.getElementById('sectionFilter').value;
+      const sortBy = document.getElementById('sortBySelect').value;
 
       const filtered = allStudentsData.filter(s => {
         const matchSec = filter === 'ALL' || s.section === filter;
         const matchTxt = s.name.toLowerCase().includes(search) || s.id.includes(search);
         return matchSec && matchTxt;
       });
+
+      // เรียงลำดับตามตัวเลือก
+      if (sortBy === 'gpax') {
+        filtered.sort((a, b) => Number(b.gpax) - Number(a.gpax));
+      } else {
+        filtered.sort((a, b) => Number(b.total) - Number(a.total));
+      }
 
       const count = filtered.length;
       document.getElementById('tCount').textContent = count;
@@ -568,12 +601,13 @@
       }
 
       const tbody = document.getElementById('teacherTableBody');
-      tbody.innerHTML = filtered.map((s, idx) => {
+      tbody.innerHTML = filtered.map((s) => {
         const pVal = String(s.pending_grades || 'ไม่มี').trim();
         const hasPending = pVal !== '' && pVal !== 'ไม่มี' && pVal !== '-';
+        const rankDisplay = s.gpax_rank ? `${s.gpax_rank}/${s.total_students || 40}` : '-';
         return `
         <tr class="hover:bg-slate-50 transition">
-          <td class="px-4 py-3 font-medium text-slate-500">${idx + 1}</td>
+          <td class="px-4 py-3 text-center font-semibold text-amber-700">${rankDisplay}</td>
           <td class="px-4 py-3 text-slate-600">${s.id}</td>
           <td class="px-4 py-3 font-medium text-slate-800">${s.name}</td>
           <td class="px-4 py-3 text-center">
@@ -581,7 +615,7 @@
               ${s.section}
             </span>
           </td>
-          <td class="px-4 py-3 text-right">${Number(s.gpax).toFixed(2)}</td>
+          <td class="px-4 py-3 text-right font-semibold text-slate-800">${Number(s.gpax).toFixed(2)}</td>
           <td class="px-4 py-3 text-right text-blue-700">${Number(s.pct_70).toFixed(2)}</td>
           <td class="px-4 py-3 text-right ${s.behavior < 85 ? 'text-red-600 font-semibold' : ''}">${Number(s.behavior).toFixed(0)}</td>
           <td class="px-4 py-3 text-right text-emerald-700">${Number(s.pct_30).toFixed(2)}</td>
