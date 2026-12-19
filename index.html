@@ -100,6 +100,16 @@
         </div>
       </div>
 
+      <!-- กล่องแจ้งเตือนผลการเรียนคงค้าง (แสดงผลจากคอลัมน์ Q) -->
+      <div id="pendingBox" class="hidden rounded-2xl p-4 sm:p-5 border flex items-start gap-3 shadow-sm">
+        <div id="pendingIcon" class="text-2xl leading-none mt-0.5">⚠️</div>
+        <div class="flex-1">
+          <h4 id="pendingTitle" class="font-semibold text-sm sm:text-base">สถานะผลการเรียนคงค้าง</h4>
+          <p id="pendingText" class="text-sm mt-1 break-words">-</p>
+          <p id="pendingHint" class="hidden text-xs mt-1.5 opacity-80">กรุณาติดต่อครูประจำวิชาเพื่อดำเนินการแก้ไขผลการเรียนคงค้างให้เรียบร้อย</p>
+        </div>
+      </div>
+
       <!-- ส่วนหลัก: แบบคำนวณผลการเรียนและคะแนนพฤติกรรม (70 : 30) -->
       <div>
         <h3 class="text-base font-semibold text-slate-800 mb-3 flex items-center gap-2">
@@ -222,7 +232,7 @@
       </div>
 
       <!-- สรุปค่าเฉลี่ย -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <p class="text-xs text-slate-500">จำนวนนักเรียน</p>
           <p id="tCount" class="text-2xl font-bold text-slate-800">-</p>
@@ -238,6 +248,10 @@
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <p class="text-xs text-slate-500">คะแนนรวมเฉลี่ย</p>
           <p id="tAvgTotal" class="text-2xl font-bold text-indigo-700">-</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">มีผลการเรียนคงค้าง</p>
+          <p id="tPendingCount" class="text-2xl font-bold text-red-600">-</p>
         </div>
       </div>
 
@@ -257,6 +271,7 @@
                 <th class="px-4 py-3 font-semibold text-right">30%</th>
                 <th class="px-4 py-3 font-semibold text-right">รวมสุทธิ</th>
                 <th class="px-4 py-3 font-semibold text-center">สถานะเป้า</th>
+                <th class="px-4 py-3 font-semibold">ผลการเรียนคงค้าง</th>
               </tr>
             </thead>
             <tbody id="teacherTableBody" class="divide-y divide-slate-100"></tbody>
@@ -410,6 +425,34 @@
       document.getElementById('bar70').style.width = `${Math.min((s.pct_70 / 70) * 100, 100)}%`;
       document.getElementById('bar30').style.width = `${Math.min((s.pct_30 / 30) * 100, 100)}%`;
 
+      // แสดงผลการเรียนคงค้าง (คอลัมน์ Q)
+      const pendingBox = document.getElementById('pendingBox');
+      const pendingIcon = document.getElementById('pendingIcon');
+      const pendingTitle = document.getElementById('pendingTitle');
+      const pendingText = document.getElementById('pendingText');
+      const pendingHint = document.getElementById('pendingHint');
+      const pendingVal = String(s.pending_grades || 'ไม่มี').trim();
+      const hasPending = pendingVal !== '' && pendingVal !== 'ไม่มี' && pendingVal !== '-';
+
+      pendingBox.classList.remove(
+        'hidden',
+        'bg-red-50', 'border-red-200', 'text-red-800',
+        'bg-emerald-50', 'border-emerald-200', 'text-emerald-800'
+      );
+      if (hasPending) {
+        pendingBox.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+        pendingIcon.textContent = '⚠️';
+        pendingTitle.textContent = 'พบผลการเรียนคงค้าง (ต้องเร่งดำเนินการแก้ไข)';
+        pendingText.textContent = pendingVal;
+        pendingHint.classList.remove('hidden');
+      } else {
+        pendingBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+        pendingIcon.textContent = '✅';
+        pendingTitle.textContent = 'ไม่มีผลการเรียนคงค้าง';
+        pendingText.textContent = 'ผ่านครบทุกรายวิชาในภาคเรียนที่ผ่านมา';
+        pendingHint.classList.add('hidden');
+      }
+
       // สถานะความพร้อมโควตา
       const quotaStatus = document.getElementById('stQuotaStatus');
       if (s.total >= 90) quotaStatus.textContent = 'สถานะ: โดดเด่นมาก (พร้อมแข่งขันโควตา)';
@@ -428,6 +471,10 @@
       // วิเคราะห์จุดเด่น - จุดด้อย
       const strengths = [];
       const improvements = [];
+
+      if (hasPending) {
+        improvements.push(`พบผลการเรียนคงค้าง: ${pendingVal} ควรเร่งติดต่อครูประจำวิชาเพื่อดำเนินการแก้ไข`);
+      }
 
       if (s.gpax >= 3.5) strengths.push('ผลการเรียนอยู่ในระดับดีเยี่ยม สร้างฐานคะแนนโควตา 70% ได้แข็งแกร่งมาก');
       else if (s.gpax >= 3.0) strengths.push('ผลการเรียนอยู่ในเกณฑ์ดี มีความสม่ำเสมอ');
@@ -505,17 +552,26 @@
         const avgGpax = filtered.reduce((acc, s) => acc + Number(s.gpax), 0) / count;
         const avgBeh = filtered.reduce((acc, s) => acc + Number(s.behavior), 0) / count;
         const avgTot = filtered.reduce((acc, s) => acc + Number(s.total), 0) / count;
+        const pendingCount = filtered.filter(s => {
+          const val = String(s.pending_grades || 'ไม่มี').trim();
+          return val !== '' && val !== 'ไม่มี' && val !== '-';
+        }).length;
         document.getElementById('tAvgGpax').textContent = avgGpax.toFixed(2);
         document.getElementById('tAvgBeh').textContent = avgBeh.toFixed(1);
         document.getElementById('tAvgTotal').textContent = avgTot.toFixed(2);
+        document.getElementById('tPendingCount').textContent = `${pendingCount} คน`;
       } else {
         document.getElementById('tAvgGpax').textContent = '-';
         document.getElementById('tAvgBeh').textContent = '-';
         document.getElementById('tAvgTotal').textContent = '-';
+        document.getElementById('tPendingCount').textContent = '-';
       }
 
       const tbody = document.getElementById('teacherTableBody');
-      tbody.innerHTML = filtered.map((s, idx) => `
+      tbody.innerHTML = filtered.map((s, idx) => {
+        const pVal = String(s.pending_grades || 'ไม่มี').trim();
+        const hasPending = pVal !== '' && pVal !== 'ไม่มี' && pVal !== '-';
+        return `
         <tr class="hover:bg-slate-50 transition">
           <td class="px-4 py-3 font-medium text-slate-500">${idx + 1}</td>
           <td class="px-4 py-3 text-slate-600">${s.id}</td>
@@ -535,8 +591,12 @@
               ${s.status}
             </span>
           </td>
+          <td class="px-4 py-3 text-xs ${hasPending ? 'text-red-600 font-semibold' : 'text-slate-400'}">
+            ${pVal || 'ไม่มี'}
+          </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     // ออกจากระบบ
