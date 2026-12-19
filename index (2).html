@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบติดตามผลการเรียนและคัดเลือกโควตา | ม.2/15 สระบุรีวิทยาคม</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Prompt -->
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-indigo-900 to-blue-800 text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center font-bold text-lg">
+          ส.บ.
+        </div>
+        <div>
+          <h1 class="font-semibold text-base sm:text-lg leading-tight">ระบบติดตามผลการเรียนและคัดเลือกโควตา</h1>
+          <p class="text-xs text-blue-100">ห้อง ม.2/15 (ตอน ก / ตอน ข) • โรงเรียนสระบุรีวิทยาคม</p>
+        </div>
+      </div>
+      <button id="logoutBtn" onclick="logout()" class="hidden text-xs sm:text-sm bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg transition">
+        ออกจากระบบ
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-8">
+
+    <!-- ==================== 1. หน้าเข้าสู่ระบบ (Login) ==================== -->
+    <section id="loginSection" class="max-w-md mx-auto bg-white rounded-2xl shadow-lg border border-slate-100 p-6 sm:p-8 mt-4">
+      <div class="text-center mb-6">
+        <h2 class="text-xl font-bold text-slate-800">เข้าสู่ระบบตรวจสอบข้อมูล</h2>
+        <p class="text-sm text-slate-500 mt-1">ข้อมูลเป็นความลับส่วนบุคคล กรุณาเข้าสู่ระบบก่อนใช้งาน</p>
+      </div>
+
+      <!-- แท็บสลับ นักเรียน / ครู -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl mb-6">
+        <button id="tabStudent" onclick="switchLoginTab('student')" class="py-2 text-sm font-medium rounded-lg bg-white text-indigo-700 shadow-sm transition">
+          นักเรียน / ผู้ปกครอง
+        </button>
+        <button id="tabTeacher" onclick="switchLoginTab('teacher')" class="py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-800 transition">
+          ครูที่ปรึกษา
+        </button>
+      </div>
+
+      <!-- ฟอร์มนักเรียน -->
+      <form id="studentForm" onsubmit="event.preventDefault(); loginStudent();" class="space-y-4">
+        <div>
+          <label for="studentIdInput" class="block text-sm font-medium text-slate-700 mb-1">เลขประจำตัวนักเรียน</label>
+          <input type="text" id="studentIdInput" inputmode="numeric" placeholder="กรอกเลขประจำตัว 5 หลัก"
+            class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+        </div>
+        <button type="submit" id="studentLoginBtn"
+          class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-medium py-2.5 rounded-xl shadow-sm transition flex justify-center items-center">
+          ตรวจสอบผลการเรียน
+        </button>
+      </form>
+
+      <!-- ฟอร์มครูที่ปรึกษา -->
+      <form id="teacherForm" onsubmit="event.preventDefault(); loginTeacher();" class="hidden space-y-4">
+        <div>
+          <label for="teacherPasswordInput" class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่านครูที่ปรึกษา</label>
+          <input type="password" id="teacherPasswordInput" placeholder="กรอกรหัสผ่าน"
+            class="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+        </div>
+        <button type="submit" id="teacherLoginBtn"
+          class="w-full bg-slate-800 hover:bg-slate-900 text-white font-medium py-2.5 rounded-xl shadow-sm transition flex justify-center items-center">
+          เข้าสู่ระบบภาพรวมครู
+        </button>
+      </form>
+
+      <!-- ข้อความแจ้งเตือน Error -->
+      <div id="loginError" class="hidden mt-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl text-center"></div>
+    </section>
+
+    <!-- ==================== 2. หน้า Dashboard นักเรียนรายบุคคล ==================== -->
+    <section id="studentDashboard" class="hidden space-y-6">
+      <!-- ข้อมูลนักเรียน -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="stSectionBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">ม.2/15</span>
+            <span id="stId" class="text-xs text-slate-500">รหัส: -</span>
+          </div>
+          <h2 id="stName" class="text-2xl font-bold text-slate-800 mt-1">-</h2>
+        </div>
+        <div class="text-left sm:text-right">
+          <p class="text-xs text-slate-500">คะแนนรวมคัดเลือกโควตา (100%)</p>
+          <p id="stTotalScoreTop" class="text-3xl font-bold text-indigo-700">-</p>
+        </div>
+      </div>
+
+      <!-- ส่วนหลัก: แบบคำนวณผลการเรียนและคะแนนพฤติกรรม (70 : 30) -->
+      <div>
+        <h3 class="text-base font-semibold text-slate-800 mb-3 flex items-center gap-2">
+          <span class="w-2 h-5 bg-indigo-600 rounded-full inline-block"></span>
+          เกณฑ์คัดเลือกโควตา (ผลการเรียน 70% : พฤติกรรม 30%)
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- GPAX 70% -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex justify-between items-start">
+              <span class="text-sm font-medium text-slate-600">ผลการเรียนสะสม (GPAX)</span>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700">น้ำหนัก 70%</span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="stGpax" class="text-3xl font-bold text-slate-800">-</span>
+              <span class="text-sm text-slate-400">/ 4.00</span>
+            </div>
+            <p class="text-sm text-slate-600 mt-2">คิดเป็นคะแนน: <strong id="stPct70" class="text-blue-700">-</strong> / 70.00</p>
+            <div class="w-full bg-slate-100 rounded-full h-2 mt-3">
+              <div id="bar70" class="bg-blue-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- คะแนนพฤติกรรม 30% -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex justify-between items-start">
+              <span class="text-sm font-medium text-slate-600">คะแนนพฤติกรรม</span>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">น้ำหนัก 30%</span>
+            </div>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span id="stBehavior" class="text-3xl font-bold text-slate-800">-</span>
+              <span class="text-sm text-slate-400">/ 100</span>
+            </div>
+            <p class="text-sm text-slate-600 mt-2">คิดเป็นคะแนน: <strong id="stPct30" class="text-emerald-700">-</strong> / 30.00</p>
+            <div class="w-full bg-slate-100 rounded-full h-2 mt-3">
+              <div id="bar30" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2">*หมายเหตุ: คะแนนพฤติกรรมที่ถูกหักแล้วไม่สามารถแก้ไขคืนได้</p>
+          </div>
+
+          <!-- คะแนนรวม -->
+          <div class="bg-gradient-to-br from-indigo-700 to-blue-700 text-white rounded-2xl shadow-sm p-5 flex flex-col justify-between">
+            <div>
+              <span class="text-sm font-medium text-blue-100">คะแนนรวมสุทธิ</span>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="stTotal" class="text-4xl font-bold">-</span>
+                <span class="text-sm text-blue-200">/ 100</span>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-white/20">
+              <span id="stQuotaStatus" class="text-sm font-medium">-</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- กราฟและบทวิเคราะห์จุดเด่น-จุดด้อย -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- กราฟพัฒนาการ GPA -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <h3 class="text-base font-semibold text-slate-800 mb-4">แนวโน้มผลการเรียน (3 ภาคเรียน)</h3>
+          <div class="h-60">
+            <canvas id="gpaChart"></canvas>
+          </div>
+        </div>
+
+        <!-- วิเคราะห์จุดเด่น - จุดด้อย และคำแนะนำ -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div>
+            <h3 class="text-base font-semibold text-slate-800 mb-3">สรุปการวิเคราะห์รายบุคคล</h3>
+            <div id="analysisBox" class="space-y-3 text-sm"></div>
+          </div>
+          <div class="mt-4 p-3 bg-indigo-50 border border-indigo-100 rounded-xl text-xs text-indigo-800">
+            <strong>แนวทางการพัฒนาสำหรับโควตา ม.ต้น:</strong> ควรตั้งใจเก็บผลการเรียนในภาคเรียนถัดไปเพื่อเพิ่มน้ำหนักคะแนน 70% และรักษาวินัยไม่ให้ถูกหักคะแนนพฤติกรรมเพิ่มเติม
+          </div>
+        </div>
+      </div>
+
+      <!-- ส่วนรอง: ข้อมูลค่าเป้าหมาย -->
+      <div class="bg-slate-100/80 rounded-2xl border border-slate-200 p-5">
+        <h3 class="text-sm font-semibold text-slate-600 mb-3">ข้อมูลรอง: ค่าเป้าหมายผลการเรียน</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">เป้า 1/2569</p>
+            <p id="stTarget169" class="text-lg font-bold text-slate-700 mt-0.5">-</p>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">GPA จริง 1/2569</p>
+            <p id="stGpa169" class="text-lg font-bold text-slate-700 mt-0.5">-</p>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">สถานะเป้าหมาย</p>
+            <p id="stTargetStatus" class="text-base font-semibold mt-0.5">-</p>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200">
+            <p class="text-xs text-slate-500">เป้าหมายถัดไป (2/2569)</p>
+            <p id="stTarget269" class="text-lg font-bold text-indigo-700 mt-0.5">-</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. หน้า Dashboard ครูที่ปรึกษา ==================== -->
+    <section id="teacherDashboard" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-800">ภาพรวมคะแนนโควตา ม.2/15</h2>
+          <p class="text-sm text-slate-500">เรียงลำดับตามคะแนนรวม (70:30) จากมากไปน้อย</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input type="text" id="teacherSearch" oninput="renderTeacherTable()" placeholder="ค้นหาชื่อหรือรหัส..."
+            class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+          <select id="sectionFilter" onchange="renderTeacherTable()"
+            class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+            <option value="ALL">ทุกตอน (ก และ ข)</option>
+            <option value="ก">เฉพาะตอน ก (29)</option>
+            <option value="ข">เฉพาะตอน ข (30)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- สรุปค่าเฉลี่ย -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">จำนวนนักเรียน</p>
+          <p id="tCount" class="text-2xl font-bold text-slate-800">-</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">GPAX เฉลี่ย</p>
+          <p id="tAvgGpax" class="text-2xl font-bold text-blue-700">-</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">พฤติกรรมเฉลี่ย</p>
+          <p id="tAvgBeh" class="text-2xl font-bold text-emerald-600">-</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">คะแนนรวมเฉลี่ย</p>
+          <p id="tAvgTotal" class="text-2xl font-bold text-indigo-700">-</p>
+        </div>
+      </div>
+
+      <!-- ตารางข้อมูล -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-semibold">อันดับ</th>
+                <th class="px-4 py-3 font-semibold">รหัส</th>
+                <th class="px-4 py-3 font-semibold">ชื่อ-นามสกุล</th>
+                <th class="px-4 py-3 font-semibold text-center">ตอน</th>
+                <th class="px-4 py-3 font-semibold text-right">GPAX</th>
+                <th class="px-4 py-3 font-semibold text-right">70%</th>
+                <th class="px-4 py-3 font-semibold text-right">พฤติกรรม</th>
+                <th class="px-4 py-3 font-semibold text-right">30%</th>
+                <th class="px-4 py-3 font-semibold text-right">รวมสุทธิ</th>
+                <th class="px-4 py-3 font-semibold text-center">สถานะเป้า</th>
+              </tr>
+            </thead>
+            <tbody id="teacherTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="text-center text-xs text-slate-400 py-6">
+    ระบบติดตามผลการเรียนและคะแนนพฤติกรรม ห้อง ม.2/15 • เชื่อมต่อข้อมูลปลอดภัยผ่าน Google Apps Script
+  </footer>
+
+  <!-- ==================== JavaScript ==================== -->
+  <script>
+    // >>> นำ URL Web App ที่ได้จากการ Deploy Google Apps Script (ลงท้ายด้วย /exec) มาวางตรงนี้ <<<
+    const APPS_SCRIPT_URL = 'YOUR_GOOGLE_APPS_SCRIPT_URL_HERE';
+
+    let gpaChartInstance = null;
+    let allStudentsData = [];
+
+    // สลับแท็บหน้า Login
+    function switchLoginTab(role) {
+      const tabStudent = document.getElementById('tabStudent');
+      const tabTeacher = document.getElementById('tabTeacher');
+      const formStudent = document.getElementById('studentForm');
+      const formTeacher = document.getElementById('teacherForm');
+      hideError();
+
+      if (role === 'student') {
+        tabStudent.className = 'py-2 text-sm font-medium rounded-lg bg-white text-indigo-700 shadow-sm transition';
+        tabTeacher.className = 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-800 transition';
+        formStudent.classList.remove('hidden');
+        formTeacher.classList.add('hidden');
+      } else {
+        tabTeacher.className = 'py-2 text-sm font-medium rounded-lg bg-white text-slate-800 shadow-sm transition';
+        tabStudent.className = 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-800 transition';
+        formTeacher.classList.remove('hidden');
+        formStudent.classList.add('hidden');
+      }
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('loginError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideError() {
+      document.getElementById('loginError').classList.add('hidden');
+    }
+
+    // 1. เข้าสู่ระบบนักเรียน/ผู้ปกครอง
+    async function loginStudent() {
+      const id = document.getElementById('studentIdInput').value.trim();
+      const btn = document.getElementById('studentLoginBtn');
+
+      if (!id) {
+        showError('กรุณากรอกเลขประจำตัวนักเรียน');
+        return;
+      }
+      if (APPS_SCRIPT_URL === 'YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') {
+        showError('กรุณาตั้งค่า APPS_SCRIPT_URL ในโค้ด index.html ก่อนใช้งานจริง');
+        return;
+      }
+
+      try {
+        hideError();
+        btn.disabled = true;
+        btn.textContent = 'กำลังตรวจสอบข้อมูล...';
+
+        const res = await fetch(`${APPS_SCRIPT_URL}?role=student&id=${encodeURIComponent(id)}`);
+        const json = await res.json();
+
+        if (json.status === 'success' && json.data) {
+          renderStudentDashboard(json.data);
+        } else {
+          showError(json.message || 'ไม่พบเลขประจำตัวนักเรียนนี้ในระบบ');
+        }
+      } catch (err) {
+        showError('ไม่สามารถเชื่อมต่อกับฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง');
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ตรวจสอบผลการเรียน';
+      }
+    }
+
+    // 2. เข้าสู่ระบบครูที่ปรึกษา
+    async function loginTeacher() {
+      const pwd = document.getElementById('teacherPasswordInput').value.trim();
+      const btn = document.getElementById('teacherLoginBtn');
+
+      if (!pwd) {
+        showError('กรุณากรอกรหัสผ่านครูที่ปรึกษา');
+        return;
+      }
+      if (APPS_SCRIPT_URL === 'YOUR_GOOGLE_APPS_SCRIPT_URL_HERE') {
+        showError('กรุณาตั้งค่า APPS_SCRIPT_URL ในโค้ด index.html ก่อนใช้งานจริง');
+        return;
+      }
+
+      try {
+        hideError();
+        btn.disabled = true;
+        btn.textContent = 'กำลังตรวจสอบสิทธิ์...';
+
+        const res = await fetch(`${APPS_SCRIPT_URL}?role=teacher&password=${encodeURIComponent(pwd)}`);
+        const json = await res.json();
+
+        if (json.status === 'success' && Array.isArray(json.data)) {
+          allStudentsData = json.data.sort((a, b) => b.total - a.total);
+          document.getElementById('loginSection').classList.add('hidden');
+          document.getElementById('studentDashboard').classList.add('hidden');
+          document.getElementById('teacherDashboard').classList.remove('hidden');
+          document.getElementById('logoutBtn').classList.remove('hidden');
+          renderTeacherTable();
+        } else {
+          showError(json.message || 'รหัสผ่านไม่ถูกต้อง');
+        }
+      } catch (err) {
+        showError('ไม่สามารถเชื่อมต่อกับฐานข้อมูลได้ กรุณาลองใหม่อีกครั้ง');
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'เข้าสู่ระบบภาพรวมครู';
+      }
+    }
+
+    // แสดงผลหน้า Dashboard นักเรียน
+    function renderStudentDashboard(s) {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('teacherDashboard').classList.add('hidden');
+      document.getElementById('studentDashboard').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+
+      const sectionLabel = s.section === 'ก' ? 'ม.2/15 (ตอน ก)' : s.section === 'ข' ? 'ม.2/15 (ตอน ข)' : `ม.2/15 (${s.section})`;
+      document.getElementById('stSectionBadge').textContent = sectionLabel;
+      document.getElementById('stId').textContent = `รหัสประจำตัว: ${s.id}`;
+      document.getElementById('stName').textContent = s.name;
+
+      document.getElementById('stGpax').textContent = Number(s.gpax).toFixed(2);
+      document.getElementById('stPct70').textContent = Number(s.pct_70).toFixed(2);
+      document.getElementById('stBehavior').textContent = Number(s.behavior).toFixed(0);
+      document.getElementById('stPct30').textContent = Number(s.pct_30).toFixed(2);
+      document.getElementById('stTotal').textContent = Number(s.total).toFixed(2);
+      document.getElementById('stTotalScoreTop').textContent = Number(s.total).toFixed(2);
+
+      // หลอด Progress
+      document.getElementById('bar70').style.width = `${Math.min((s.pct_70 / 70) * 100, 100)}%`;
+      document.getElementById('bar30').style.width = `${Math.min((s.pct_30 / 30) * 100, 100)}%`;
+
+      // สถานะความพร้อมโควตา
+      const quotaStatus = document.getElementById('stQuotaStatus');
+      if (s.total >= 90) quotaStatus.textContent = 'สถานะ: โดดเด่นมาก (พร้อมแข่งขันโควตา)';
+      else if (s.total >= 80) quotaStatus.textContent = 'สถานะ: ดีมาก (รักษาความสม่ำเสมอ)';
+      else if (s.total >= 70) quotaStatus.textContent = 'สถานะ: ปานกลาง (มีโอกาสพัฒนาเพิ่ม)';
+      else quotaStatus.textContent = 'สถานะ: ควรเพิ่มคะแนนผลการเรียนอย่างจริงจัง';
+
+      // ข้อมูลรอง: ค่าเป้าหมาย
+      document.getElementById('stTarget169').textContent = Number(s.target_1_69).toFixed(2);
+      document.getElementById('stGpa169').textContent = Number(s.gpa_1_69).toFixed(2);
+      document.getElementById('stTarget269').textContent = Number(s.target_2_69).toFixed(2);
+      const tStatus = document.getElementById('stTargetStatus');
+      tStatus.textContent = s.status;
+      tStatus.className = s.status === 'ถึงเป้า' ? 'text-base font-semibold mt-0.5 text-emerald-600' : 'text-base font-semibold mt-0.5 text-amber-600';
+
+      // วิเคราะห์จุดเด่น - จุดด้อย
+      const strengths = [];
+      const improvements = [];
+
+      if (s.gpax >= 3.5) strengths.push('ผลการเรียนอยู่ในระดับดีเยี่ยม สร้างฐานคะแนนโควตา 70% ได้แข็งแกร่งมาก');
+      else if (s.gpax >= 3.0) strengths.push('ผลการเรียนอยู่ในเกณฑ์ดี มีความสม่ำเสมอ');
+      else improvements.push('ควรเร่งพัฒนาผลการเรียนในรายวิชาหลักเพื่อเพิ่มคะแนนในสัดส่วน 70%');
+
+      if (s.behavior === 100) strengths.push('คะแนนพฤติกรรมเต็ม 100 (รับเต็ม 30%) แสดงถึงวินัยและความรับผิดชอบยอดเยี่ยม');
+      else if (s.behavior >= 90) strengths.push('คะแนนพฤติกรรมอยู่ในเกณฑ์ดี (ควรระมัดระวังไม่ให้ถูกหักเพิ่มเติม)');
+      else improvements.push(`คะแนนพฤติกรรมอยู่ที่ ${s.behavior}/100 (คะแนนที่ถูกหักแล้วไม่สามารถแก้ไขคืนได้) ควรรักษาวินัยอย่างเคร่งครัดและเน้นทำคะแนนเรียนชดเชย`);
+
+      if (s.gpa_1_69 > s.gpa_2_68) strengths.push(`แนวโน้มเกรดล่าสุด (1/2569) พัฒนาขึ้นจากเทอมก่อน (+${(s.gpa_1_69 - s.gpa_2_68).toFixed(2)})`);
+      else if (s.gpa_1_69 < s.gpa_2_68) improvements.push(`แนวโน้มเกรดล่าสุด (1/2569) ลดลงจากเทอมก่อน (${(s.gpa_1_69 - s.gpa_2_68).toFixed(2)})`);
+
+      const analysisBox = document.getElementById('analysisBox');
+      analysisBox.innerHTML = `
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+          <p class="font-semibold text-emerald-800 mb-1">จุดเด่น</p>
+          <ul class="list-disc list-inside text-emerald-700 space-y-1">
+            ${strengths.length ? strengths.map(i => `<li>${i}</li>`).join('') : '<li>ยังอยู่ในช่วงเริ่มต้นการพัฒนา สามารถสร้างจุดเด่นได้ในภาคเรียนถัดไป</li>'}
+          </ul>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-100">
+          <p class="font-semibold text-amber-800 mb-1">ประเด็นที่ควรพัฒนา</p>
+          <ul class="list-disc list-inside text-amber-700 space-y-1">
+            ${improvements.length ? improvements.map(i => `<li>${i}</li>`).join('') : '<li>ไม่มีประเด็นที่น่ากังวล รักษามาตรฐานนี้ไว้อย่างต่อเนื่อง</li>'}
+          </ul>
+        </div>
+      `;
+
+      // วาดกราฟแนวโน้ม GPA
+      const ctx = document.getElementById('gpaChart').getContext('2d');
+      if (gpaChartInstance) gpaChartInstance.destroy();
+      gpaChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['1/2568', '2/2568', '1/2569'],
+          datasets: [{
+            label: 'ผลการเรียน (GPA)',
+            data: [s.gpa_1_68, s.gpa_2_68, s.gpa_1_69],
+            borderColor: '#4338ca',
+            backgroundColor: 'rgba(67, 56, 202, 0.1)',
+            borderWidth: 3,
+            pointRadius: 5,
+            pointBackgroundColor: '#4338ca',
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 4.0, ticks: { stepSize: 0.5 } }
+          },
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+    }
+
+    // แสดงตารางสำหรับครูที่ปรึกษา
+    function renderTeacherTable() {
+      const search = document.getElementById('teacherSearch').value.trim().toLowerCase();
+      const filter = document.getElementById('sectionFilter').value;
+
+      const filtered = allStudentsData.filter(s => {
+        const matchSec = filter === 'ALL' || s.section === filter;
+        const matchTxt = s.name.toLowerCase().includes(search) || s.id.includes(search);
+        return matchSec && matchTxt;
+      });
+
+      const count = filtered.length;
+      document.getElementById('tCount').textContent = count;
+      if (count > 0) {
+        const avgGpax = filtered.reduce((acc, s) => acc + Number(s.gpax), 0) / count;
+        const avgBeh = filtered.reduce((acc, s) => acc + Number(s.behavior), 0) / count;
+        const avgTot = filtered.reduce((acc, s) => acc + Number(s.total), 0) / count;
+        document.getElementById('tAvgGpax').textContent = avgGpax.toFixed(2);
+        document.getElementById('tAvgBeh').textContent = avgBeh.toFixed(1);
+        document.getElementById('tAvgTotal').textContent = avgTot.toFixed(2);
+      } else {
+        document.getElementById('tAvgGpax').textContent = '-';
+        document.getElementById('tAvgBeh').textContent = '-';
+        document.getElementById('tAvgTotal').textContent = '-';
+      }
+
+      const tbody = document.getElementById('teacherTableBody');
+      tbody.innerHTML = filtered.map((s, idx) => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-4 py-3 font-medium text-slate-500">${idx + 1}</td>
+          <td class="px-4 py-3 text-slate-600">${s.id}</td>
+          <td class="px-4 py-3 font-medium text-slate-800">${s.name}</td>
+          <td class="px-4 py-3 text-center">
+            <span class="px-2 py-0.5 text-xs rounded-full ${s.section === 'ก' ? 'bg-indigo-50 text-indigo-700' : 'bg-sky-50 text-sky-700'}">
+              ${s.section}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-right">${Number(s.gpax).toFixed(2)}</td>
+          <td class="px-4 py-3 text-right text-blue-700">${Number(s.pct_70).toFixed(2)}</td>
+          <td class="px-4 py-3 text-right ${s.behavior < 85 ? 'text-red-600 font-semibold' : ''}">${Number(s.behavior).toFixed(0)}</td>
+          <td class="px-4 py-3 text-right text-emerald-700">${Number(s.pct_30).toFixed(2)}</td>
+          <td class="px-4 py-3 text-right font-bold text-indigo-700">${Number(s.total).toFixed(2)}</td>
+          <td class="px-4 py-3 text-center">
+            <span class="px-2 py-0.5 text-xs rounded-full ${s.status === 'ถึงเป้า' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+              ${s.status}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ออกจากระบบ
+    function logout() {
+      document.getElementById('studentIdInput').value = '';
+      document.getElementById('teacherPasswordInput').value = '';
+      hideError();
+      document.getElementById('studentDashboard').classList.add('hidden');
+      document.getElementById('teacherDashboard').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('loginSection').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
